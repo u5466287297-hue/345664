@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="UTF-8">
+  <title>Търговски сигнали</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f4f9;
+      color: #333;
+      text-align: center;
+      padding: 20px;
+    }
+    #signal {
+      font-size: 2em;
+      font-weight: bold;
+      margin: 10px 0;
+    }
+    #countdown {
+      font-size: 1.5em;
+      color: #555;
+    }
+    #history {
+      margin-top: 30px;
+      text-align: left;
+      display: inline-block;
+    }
+    .buy { color: green; font-weight: bold; }
+    .sell { color: red; font-weight: bold; }
+    .none { color: gray; }
+    canvas {
+      margin-top: 20px;
+      background: #fff;
+      border: 1px solid #ccc;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body>
+  <h1>📊 Дашборд за сигнали</h1>
+
+  <div>
+    <div>Сигнал:</div>
+    <div id="signal" class="none">NONE</div>
+    <div>⏳ Обратно броене: <span id="countdown">20</span> сек</div>
+  </div>
+
+  <canvas id="chart" width="800" height="400"></canvas>
+
+  <div id="history">
+    <h2>История</h2>
+    <ul id="history-list"></ul>
+  </div>
+
+  <script>
+    let countdown = 20;
+    let chart;
+
+    function fetchSignal() {
+      fetch("/api/signal")
+        .then(res => res.json())
+        .then(data => {
+          let signalEl = document.getElementById("signal");
+
+          if (data.signal === "BUY") {
+            signalEl.innerText = "BUY ⬆️";
+            signalEl.className = "buy";
+          } else if (data.signal === "SELL") {
+            signalEl.innerText = "SELL ⬇️";
+            signalEl.className = "sell";
+          } else {
+            signalEl.innerText = "NONE";
+            signalEl.className = "none";
+          }
+
+          // История
+          let historyEl = document.getElementById("history-list");
+          historyEl.innerHTML = "";
+          data.history.forEach(item => {
+            let li = document.createElement("li");
+            if (item.includes("BUY")) {
+              li.innerHTML = `<span class="buy">${item} ⬆️</span>`;
+            } else if (item.includes("SELL")) {
+              li.innerHTML = `<span class="sell">${item} ⬇️</span>`;
+            } else {
+              li.innerHTML = `<span class="none">${item}</span>`;
+            }
+            historyEl.appendChild(li);
+          });
+
+          // Графика
+          const ctx = document.getElementById('chart').getContext('2d');
+          if (chart) chart.destroy();
+          chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+              labels: data.chart.labels,
+              datasets: [
+                {
+                  label: 'Close',
+                  data: data.chart.close,
+                  borderColor: 'blue',
+                  fill: false
+                },
+                {
+                  label: 'EMA5',
+                  data: data.chart.ema5,
+                  borderColor: 'green',
+                  fill: false
+                },
+                {
+                  label: 'EMA20',
+                  data: data.chart.ema20,
+                  borderColor: 'red',
+                  fill: false
+                }
+              ]
+            }
+          });
+
+          countdown = 20; // рестарт на таймера
+        })
+        .catch(err => console.error("Грешка при взимане на сигнал:", err));
+    }
+
+    setInterval(() => {
+      countdown--;
+      if (countdown <= 0) {
+        fetchSignal();
+      }
+      document.getElementById("countdown").innerText = countdown;
+    }, 1000);
+
+    // първоначално извикване
+    fetchSignal();
+  </script>
+</body>
+</html>
